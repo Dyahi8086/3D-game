@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>URAL-4320 3D Road Controller</title>
+  <title>Quadra V-Tech Racing</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -17,37 +17,39 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- Top HUD: Speed, Driving Mode & Camera -->
+  <!-- Landscape racing HUD -->
   <div id="hud-top">
-    <div class="stat-box">
-      <span class="label">SPEED</span>
-      <span id="speed-value" class="value">0 KM/H</span>
-    </div>
-    <div class="stat-box">
-      <span class="label">MODE</span>
+    <div class="top-left">
       <button id="mode-btn" type="button" class="pill-btn">NORMAL</button>
-    </div>
-    <div class="stat-box">
-      <span class="label">CAM</span>
       <button id="cam-btn" type="button" class="pill-btn">CHASE</button>
     </div>
+    <div id="race-timer">00:00.000</div>
+    <div id="position-panel"><small>POSITION</small><strong>1 <i>/ 8</i></strong></div>
   </div>
 
-  <div id="status-banner">Loading URAL-4320...</div>
+  <div id="status-banner">Loading Quadra V-Tech...</div>
 
-  <!-- Bottom Controls: Steering, Reverse, Brake & Gas -->
   <div id="controls">
     <div class="steer-group">
-      <button id="btn-left" type="button" class="ctrl-btn steer-btn" aria-label="Steer Left">◀</button>
-      <button id="btn-right" type="button" class="ctrl-btn steer-btn" aria-label="Steer Right">▶</button>
+      <button id="btn-left" type="button" class="ctrl-btn steer-btn" aria-label="Steer Left">‹</button>
+      <button id="btn-right" type="button" class="ctrl-btn steer-btn" aria-label="Steer Right">›</button>
+    </div>
+
+    <div id="speed-cluster">
+      <div class="speed-arc"><span></span></div>
+      <div class="speed-reading"><strong id="speed-value">0</strong><small>KM/H</small></div>
+      <div id="gear-value">N <small>AT</small></div>
     </div>
 
     <div class="pedal-group">
-      <button id="btn-reverse" type="button" class="ctrl-btn rev-btn">REV</button>
+      <button id="btn-reverse" type="button" class="ctrl-btn rev-btn">R</button>
       <button id="btn-brake" type="button" class="ctrl-btn brake-btn">BRAKE</button>
       <button id="btn-gas" type="button" class="ctrl-btn gas-btn">GAS</button>
     </div>
   </div>
+
+  <div id="rotate-hint">Please rotate your phone horizontally</div>
+  <div id="model-credit">Quadra V-Tech by Kreanym · CC BY 4.0</div>
 
   <script type="module">
     import * as THREE from 'three';
@@ -61,11 +63,11 @@
     const statusEl = document.getElementById('status-banner');
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87b7e8);
-    scene.fog = new THREE.Fog(0x87b7e8, 35, 160);
+    scene.background = new THREE.Color(0x8fa9b9);
+    scene.fog = new THREE.Fog(0x8fa9b9, 90, 260);
 
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
-    camera.position.set(0, 5, 11);
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 500);
+    camera.position.set(0, 5.2, 12.8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -127,32 +129,32 @@
     scene.add(terrain);
 
     const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 420),
+      new THREE.PlaneGeometry(14, 600),
       new THREE.MeshStandardMaterial({
         color: 0x777777, map: asphaltTex, bumpMap: asphaltBump,
         bumpScale: 0.075, roughness: 0.96, metalness: 0.02
       })
     );
     road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.005, -75);
+    road.position.set(0, 0.005, -115);
     scene.add(road);
 
     // Road shoulders and painted edge lines
     for (const side of [-1, 1]) {
       const shoulder = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.15, 420),
+        new THREE.PlaneGeometry(1.4, 600),
         new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 1, map: makeNoiseTexture('#77736a', 48) })
       );
       shoulder.rotation.x = -Math.PI / 2;
-      shoulder.position.set(side * 5.55, 0.012, -75);
+      shoulder.position.set(side * 7.7, 0.012, -115);
       scene.add(shoulder);
 
       const edgeLine = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.13, 420),
+        new THREE.PlaneGeometry(0.16, 600),
         new THREE.MeshBasicMaterial({ color: 0xe8e4d7 })
       );
       edgeLine.rotation.x = -Math.PI / 2;
-      edgeLine.position.set(side * 4.72, 0.025, -75);
+      edgeLine.position.set(side * 6.85, 0.025, -115);
       scene.add(edgeLine);
     }
 
@@ -323,10 +325,10 @@
     let baseModelY = 0;
 
     const modelPaths = [
+      './assets/cyberpunk_2077_-_quadra_v-tech.glb',
       './assets/ural-4320_soviet-army_truck%20(1).glb',
       './assets/ural-4320.glb',
-      './ural-4320.glb',
-      './URAL-4320.glb'
+      './ural-4320.glb'
     ];
     const loader = new GLTFLoader();
 
@@ -390,7 +392,7 @@
 
     function tryLoadModel(index = 0) {
       if (index >= modelPaths.length) {
-        usePlaceholder('Model file (.glb) not found — using placeholder truck');
+        usePlaceholder('Car model not found — using placeholder');
         return;
       }
 
@@ -401,12 +403,13 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // Keep the truck GLB's original forward direction; the extra half-turn made it drive backwards.
+          // Quadra GLB is Z-up and its length runs along Y: convert to Three.js Y-up, forward -Z.
+          truckModel.rotation.x = -Math.PI / 2;
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
           const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          const targetLength = 6.8;
+          const targetLength = 7.2;
           const scale = targetLength / maxDim;
           truckModel.scale.setScalar(scale);
 
@@ -420,7 +423,7 @@
 
           truckRoot.add(truckModel);
 
-          statusEl.textContent = `URAL-4320 Ready (${wheels.length} wheels active)`;
+          statusEl.textContent = `QUADRA V-TECH READY`; 
         },
         undefined,
         (err) => {
@@ -505,6 +508,22 @@
     let wheelAngle = 0;
     let steerAngle = 0;
     let prevTime = performance.now();
+    // Request immersive landscape mode on the first touch (Android Chrome/PWA).
+    let immersiveRequested = false;
+    document.addEventListener('pointerdown', () => {
+      if (immersiveRequested) return;
+      immersiveRequested = true;
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    }, { once: true });
+
+    const raceStartedAt = performance.now();
+    const timerEl = document.getElementById('race-timer');
+
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -532,7 +551,7 @@
       const steerDir = (input.left ? -1 : 0) + (input.right ? 1 : 0);
 
       // Front wheel steering angle
-      const targetSteer = -steerDir * 0.35;
+      const targetSteer = -steerDir * 0.48;
       steerAngle = THREE.MathUtils.lerp(steerAngle, targetSteer, dt * 10);
       for (const fp of frontWheelPivots) {
         fp.rotation.y = steerAngle;
@@ -583,18 +602,22 @@
       // Camera Views
       const camMode = camModes[camIndex];
       if (camMode === 'CHASE') {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.75, 4.6, 10.5), dt * 6);
-        camera.lookAt(truckRoot.position.x * 0.5, 1.5, -6);
+        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.72, 5.2, 13.2), dt * 5);
+        camera.lookAt(truckRoot.position.x * 0.5, 1.15, -7);
       } else if (camMode === 'FRONT') {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.8, 3.2, -9.5), dt * 6);
-        camera.lookAt(truckRoot.position.x * 0.5, 1.4, 4);
+        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.8, 3.4, -12), dt * 5);
+        camera.lookAt(truckRoot.position.x * 0.5, 1.1, 4);
       } else {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.5, 14, 4), dt * 6);
-        camera.lookAt(truckRoot.position.x * 0.5, 0, -4);
+        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.5, 18, 5), dt * 5);
+        camera.lookAt(truckRoot.position.x * 0.5, 0, -7);
       }
 
+      const elapsed = Math.max(0, now - raceStartedAt);
+      const totalSeconds = Math.floor(elapsed / 1000);
+      timerEl.textContent = `${String(Math.floor(totalSeconds / 60)).padStart(2,'0')}:${String(totalSeconds % 60).padStart(2,'0')}.${String(Math.floor(elapsed % 1000)).padStart(3,'0')}`;
       const kmh = Math.round(Math.abs(speed) * 3.6);
-      speedEl.textContent = `${kmh} KM/H`;
+      speedEl.textContent = `${kmh}`;
+      document.getElementById('gear-value').innerHTML = `${speed < -0.2 ? 'R' : kmh < 2 ? 'N' : Math.min(6, Math.max(1, Math.floor(kmh / 32) + 1))} <small>AT</small>`;
 
       renderer.render(scene, camera);
     }
