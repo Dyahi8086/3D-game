@@ -148,12 +148,12 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // Keep the GLB's Y-up orientation and map its X-forward axis to Three.js -Z.
-          // The previous Z-up conversion tipped the car onto its side.
+          // This GLB is Z-up: local X is car length, local Y is width, local Z is up.
+          // Map local X -> Three.js -Z (forward), local Y -> +X (side), local Z -> +Y (up).
           const axisFix = new THREE.Matrix4().makeBasis(
             new THREE.Vector3(0, 0, -1),
-            new THREE.Vector3(0, 1, 0),
-            new THREE.Vector3(1, 0, 0)
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(0, 1, 0)
           );
           truckModel.quaternion.setFromRotationMatrix(axisFix);
           const box = new THREE.Box3().setFromObject(truckModel);
