@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>URAL-4320 3D Road Controller</title>
+  <title>Red Supercar 3D Road Controller</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -33,7 +33,7 @@
     </div>
   </div>
 
-  <div id="status-banner">Loading URAL-4320...</div>
+  <div id="status-banner">Loading Red Supercar...</div>
 
   <!-- Bottom Controls: Steering, Reverse, Brake & Gas -->
   <div id="controls">
@@ -111,13 +111,13 @@
       dashes.push(dash);
     }
 
-    // Truck Wrapper
+    // Car Wrapper
     const truckRoot = new THREE.Group();
     scene.add(truckRoot);
     let truckModel = null;
 
     const modelPaths = [
-      './assets/ural-4320_soviet-army_truck%20(1).glb',
+      './assets/red_supercar_detailed.glb',
       './assets/ural-4320.glb',
       './ural-4320.glb',
       './URAL-4320.glb'
@@ -137,7 +137,7 @@
 
     function tryLoadModel(index = 0) {
       if (index >= modelPaths.length) {
-        usePlaceholder('Model file (.glb) not found — using placeholder truck');
+        usePlaceholder('Car model failed to load — using placeholder');
         return;
       }
 
@@ -148,6 +148,13 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
+          // Convert the generated model's Z-up / X-forward axes to Three.js Y-up / -Z-forward.
+          const axisFix = new THREE.Matrix4().makeBasis(
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(0, 1, 0)
+          );
+          truckModel.quaternion.setFromRotationMatrix(axisFix);
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
@@ -163,10 +170,8 @@
           truckModel.position.z -= center.z;
           truckModel.position.y -= box.min.y;
 
-          // The GLB's nose points toward +Z; rotate it so forward driving faces -Z, away from the chase camera.
-          truckModel.rotation.y = Math.PI;
           truckRoot.add(truckModel);
-          statusEl.textContent = 'URAL-4320 Ready — Use GAS / BRAKE / STEER';
+          statusEl.textContent = 'Red Supercar Ready — Use GAS / BRAKE / STEER';
         },
         undefined,
         (err) => {
