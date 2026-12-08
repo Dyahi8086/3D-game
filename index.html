@@ -444,8 +444,7 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // Correct the imported model's facing direction so its nose points down the road (-Z).
-          truckModel.rotation.y = Math.PI;
+          // This GLB already faces down the road along -Z; keep its original orientation.
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
