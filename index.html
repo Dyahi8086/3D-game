@@ -126,6 +126,17 @@
     const wheelNodes = [];
     const WHEEL_RADIUS = 0.55;
 
+    function getWheelAxleAxis(node) {
+      let mesh = null;
+      node.traverse((child) => { if (!mesh && child.isMesh && child.geometry) mesh = child; });
+      if (!mesh) return new THREE.Vector3(1, 0, 0);
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox;
+      const dims = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
+      const axleIndex = dims.indexOf(Math.min(...dims));
+      return axleIndex === 0 ? new THREE.Vector3(1, 0, 0) : axleIndex === 1 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+    }
+
     function usePlaceholder(msg) {
       statusEl.textContent = msg;
       const fallback = new THREE.Mesh(
@@ -169,12 +180,13 @@
           truckModel.rotation.y = Math.PI;
           wheelNodes.length = 0;
           truckModel.traverse((node) => {
-            // Wheel_47 and similar parts may be GLTF Groups, not Mesh objects.
+            // GLB wheel pivots can be Groups; infer each axle from the tyre geometry's thinnest local dimension.
             if (/wheel|tire|tyre/i.test(node.name || '')) {
-              wheelNodes.push(node);
+              const axis = getWheelAxleAxis(node);
+              wheelNodes.push({ node, axis });
             }
           });
-          console.info('Wheel meshes found:', wheelNodes.map((wheel) => wheel.name));
+          console.info('Wheel pivots found:', wheelNodes.map(({ node, axis }) => ({ name: node.name, axis: axis.toArray() })));
           truckRoot.add(truckModel);
           statusEl.textContent = 'URAL-4320 Ready — Use GAS / BRAKE / STEER';
         },
@@ -273,8 +285,8 @@
       // Roll every named wheel with signed vehicle speed: GAS forward, REV backward, BRAKE slows it naturally.
       const wheelRoll = (speed * dt) / WHEEL_RADIUS;
       for (const wheel of wheelNodes) {
-        // GLB wheel pivots use the local axle axis; animate their parent node so the tyre mesh follows.
-        wheel.rotation.x += wheelRoll;
+        // Rotate around each tyre's detected axle, reversing naturally with negative speed.
+        wheel.node.rotateOnAxis(wheel.axis, wheelRoll);
       }
 
       if (input.gas) {
