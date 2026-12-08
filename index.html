@@ -382,7 +382,7 @@
       rootObj.traverse((child) => {
         const n = (child.name || '').toLowerCase();
         const matName = child.material && child.material.name ? child.material.name.toLowerCase() : '';
-        if (n.includes('wheel') || n.includes('tire') || matName === 'tire') {
+        if (n.includes('wheel') || n.includes('tire') || n.includes('rad') || matName === 'tire') {
           wheelCandidates.push(child);
         }
       });
@@ -455,6 +455,8 @@
           baseModelY = truckModel.position.y;
 
           truckRoot.add(truckModel);
+          truckModel.updateMatrixWorld(true);
+          setupWheels(truckModel);
 
           statusEl.textContent = `QUADRA V-TECH READY`; 
         },
@@ -546,12 +548,14 @@
     document.addEventListener('pointerdown', () => {
       if (immersiveRequested) return;
       immersiveRequested = true;
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
-      if (screen.orientation && screen.orientation.lock) {
-        screen.orientation.lock('landscape').catch(() => {});
-      }
+      const fullscreenRequest = !document.fullscreenElement && document.documentElement.requestFullscreen
+        ? document.documentElement.requestFullscreen()
+        : Promise.resolve();
+      Promise.resolve(fullscreenRequest).catch(() => {}).then(() => {
+        if (screen.orientation && screen.orientation.lock) {
+          return screen.orientation.lock('landscape').catch(() => {});
+        }
+      });
     }, { once: true });
 
     const raceStartedAt = performance.now();
