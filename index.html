@@ -444,8 +444,8 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // The GLB's Sketchfab root matrix already converts Z-up to Three.js Y-up
-          // and points the car forward along -Z. Do not rotate it a second time.
+          // Correct the imported model's facing direction so its nose points down the road (-Z).
+          truckModel.rotation.y = Math.PI;
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
@@ -497,12 +497,41 @@
     applyModeUI();
 
     // Camera Modes
-    const camModes = ['CHASE', 'FRONT', 'TOP'];
+    const camModes = ['CHASE', 'FRONT', 'TOP', 'COCKPIT', '360'];
     let camIndex = 0;
+    let orbitYaw = 0;
+    let orbitPitch = 0.18;
+    let cameraDrag = null;
     camBtn.addEventListener('click', () => {
       camIndex = (camIndex + 1) % camModes.length;
       camBtn.textContent = camModes[camIndex];
+      if (camModes[camIndex] === '360') {
+        statusEl.textContent = '360 CAMERA · DRAG TO LOOK AROUND';
+      }
     });
+
+    // Touch/mouse drag rotates the 360 camera all the way around the car.
+    renderer.domElement.addEventListener('pointerdown', (event) => {
+      if (camModes[camIndex] !== '360') return;
+      cameraDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      renderer.domElement.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    renderer.domElement.addEventListener('pointermove', (event) => {
+      if (!cameraDrag || cameraDrag.id !== event.pointerId) return;
+      const dx = event.clientX - cameraDrag.x;
+      const dy = event.clientY - cameraDrag.y;
+      cameraDrag.x = event.clientX;
+      cameraDrag.y = event.clientY;
+      orbitYaw -= dx * 0.008;
+      orbitPitch = THREE.MathUtils.clamp(orbitPitch + dy * 0.006, -0.15, 0.9);
+      event.preventDefault();
+    });
+    const endCameraDrag = (event) => {
+      if (cameraDrag && cameraDrag.id === event.pointerId) cameraDrag = null;
+    };
+    renderer.domElement.addEventListener('pointerup', endCameraDrag);
+    renderer.domElement.addEventListener('pointercancel', endCameraDrag);
 
     // Input State
     const input = { left: false, right: false, gas: false, brake: false, reverse: false };
@@ -652,9 +681,22 @@
       } else if (camMode === 'FRONT') {
         camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.8, 3.4, -12), dt * 5);
         camera.lookAt(truckRoot.position.x * 0.5, 1.1, 4);
-      } else {
+      } else if (camMode === 'TOP') {
         camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.5, 18, 5), dt * 5);
         camera.lookAt(truckRoot.position.x * 0.5, 0, -7);
+      } else if (camMode === 'COCKPIT') {
+        camera.position.lerp(new THREE.Vector3(truckRoot.position.x, 1.48, 0.15), dt * 7);
+        camera.lookAt(truckRoot.position.x, 1.42, -28);
+      } else {
+        const radius = 12.5;
+        const horizontal = Math.cos(orbitPitch) * radius;
+        const orbitPosition = new THREE.Vector3(
+          truckRoot.position.x + Math.sin(orbitYaw) * horizontal,
+          1.25 + Math.sin(orbitPitch) * radius,
+          Math.cos(orbitYaw) * horizontal
+        );
+        camera.position.lerp(orbitPosition, dt * 8);
+        camera.lookAt(truckRoot.position.x, 1.2, 0);
       }
 
       const elapsed = Math.max(0, now - raceStartedAt);
