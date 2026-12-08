@@ -163,6 +163,8 @@
           truckModel.position.z -= center.z;
           truckModel.position.y -= box.min.y;
 
+          // The GLB's nose points toward +Z; rotate it so forward driving faces -Z, away from the chase camera.
+          truckModel.rotation.y = Math.PI;
           truckRoot.add(truckModel);
           statusEl.textContent = 'URAL-4320 Ready — Use GAS / BRAKE / STEER';
         },
