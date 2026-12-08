@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Quadra V-Tech Racing</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#080d12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="./assets/app-icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/app-icon.svg" />
   <script type="importmap">
     {
       "imports": {
@@ -22,6 +29,7 @@
     <div class="top-left">
       <button id="mode-btn" type="button" class="pill-btn">NORMAL</button>
       <button id="cam-btn" type="button" class="pill-btn">CHASE</button>
+      <button id="install-btn" type="button" class="pill-btn install-btn">INSTALL APP</button>
     </div>
     <div id="race-timer">00:00.000</div>
     <div id="position-panel"><small>POSITION</small><strong>1 <i>/ 8</i></strong></div>
@@ -660,6 +668,49 @@
     }
 
     requestAnimationFrame(animate);
+
+    // Installable PWA support. The game remains playable in the browser too.
+    let deferredInstallPrompt = null;
+    const installButton = document.getElementById('install-btn');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    if (isStandalone) installButton.hidden = true;
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installButton.hidden = false;
+      installButton.textContent = 'INSTALL APP';
+    });
+
+    installButton.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          installButton.textContent = 'INSTALLING...';
+        }
+        deferredInstallPrompt = null;
+        return;
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      alert(isIOS
+        ? 'To install: tap Share, then choose Add to Home Screen.'
+        : 'To install: open the browser menu (⋮) and choose Install app or Add to Home screen.');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installButton.hidden = true;
+      deferredInstallPrompt = null;
+    });
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch((error) => {
+          console.warn('App offline support could not start:', error);
+        });
+      });
+    }
   </script>
 </body>
 </html>
