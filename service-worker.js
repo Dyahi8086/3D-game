@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quadra-vtech-pwa-v2';
+const CACHE_NAME = 'quadra-vtech-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
