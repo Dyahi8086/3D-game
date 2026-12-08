@@ -169,7 +169,8 @@
           truckModel.rotation.y = Math.PI;
           wheelNodes.length = 0;
           truckModel.traverse((node) => {
-            if (node.isMesh && /wheel|tire|tyre/i.test(node.name)) {
+            // Wheel_47 and similar parts may be GLTF Groups, not Mesh objects.
+            if (/wheel|tire|tyre/i.test(node.name || '')) {
               wheelNodes.push(node);
             }
           });
@@ -272,6 +273,7 @@
       // Roll every named wheel with signed vehicle speed: GAS forward, REV backward, BRAKE slows it naturally.
       const wheelRoll = (speed * dt) / WHEEL_RADIUS;
       for (const wheel of wheelNodes) {
+        // GLB wheel pivots use the local axle axis; animate their parent node so the tyre mesh follows.
         wheel.rotation.x += wheelRoll;
       }
 
