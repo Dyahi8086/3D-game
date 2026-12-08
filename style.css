@@ -271,3 +271,13 @@ html, body {
   #status-banner { top: 36px; }
   #model-credit { display: none; }
 }
+
+
+/* PWA install control */
+.install-btn {
+  border-color: rgba(120, 255, 180, .75);
+  background: rgba(5, 75, 45, .78);
+  color: #eafff1;
+  cursor: pointer;
+}
+.install-btn[hidden] { display: none !important; }
