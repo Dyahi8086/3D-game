@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Red Supercar 3D Road Controller</title>
+  <title>URAL-4320 3D Road Controller</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -33,7 +33,7 @@
     </div>
   </div>
 
-  <div id="status-banner">Loading Red Supercar...</div>
+  <div id="status-banner">Loading URAL-4320...</div>
 
   <!-- Bottom Controls: Steering, Reverse, Brake & Gas -->
   <div id="controls">
@@ -48,7 +48,8 @@
       <button id="btn-gas" type="button" class="ctrl-btn gas-btn">GAS</button>
     </div>
   </div>
-    <script type="module">
+
+  <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -111,13 +112,16 @@
       dashes.push(dash);
     }
 
-    // Car Wrapper
+    // Truck Wrapper
     const truckRoot = new THREE.Group();
     scene.add(truckRoot);
     let truckModel = null;
+    const wheels = [];
+    const frontWheelPivots = [];
+    let baseModelY = 0;
 
     const modelPaths = [
-      './assets/red_supercar_detailed.glb',
+      './assets/ural-4320_soviet-army_truck_(1).glb',
       './assets/ural-4320.glb',
       './ural-4320.glb',
       './URAL-4320.glb'
@@ -131,13 +135,60 @@
         new THREE.MeshStandardMaterial({ color: 0x4b5d3b })
       );
       fallback.position.y = 1.1;
+      baseModelY = 1.1;
       truckRoot.add(fallback);
       truckModel = fallback;
     }
 
+    function setupWheels(rootObj) {
+      const wheelCandidates = [];
+      rootObj.traverse((child) => {
+        const n = (child.name || '').toLowerCase();
+        const matName = child.material && child.material.name ? child.material.name.toLowerCase() : '';
+        if (n.includes('wheel') || n.includes('tire') || matName === 'tire') {
+          wheelCandidates.push(child);
+        }
+      });
+
+      if (wheelCandidates.length === 0) return;
+
+      // Center pivot around each wheel's bounding box so it spins cleanly in place
+      const truckBox = new THREE.Box3().setFromObject(rootObj);
+      const frontThresholdZ = THREE.MathUtils.lerp(truckBox.min.z, truckBox.max.z, 0.35);
+
+      for (const obj of wheelCandidates) {
+        if (!obj.parent) continue;
+        const box = new THREE.Box3().setFromObject(obj);
+        if (box.isEmpty()) continue;
+
+        const worldCenter = new THREE.Vector3();
+        box.getCenter(worldCenter);
+
+        const parent = obj.parent;
+        const localCenter = parent.worldToLocal(worldCenter.clone());
+
+        const steerPivot = new THREE.Group();
+        steerPivot.position.copy(localCenter);
+        parent.add(steerPivot);
+
+        const spinPivot = new THREE.Group();
+        steerPivot.add(spinPivot);
+
+        parent.remove(obj);
+        obj.position.sub(localCenter);
+        spinPivot.add(obj);
+
+        wheels.push(spinPivot);
+
+        if (worldCenter.z < frontThresholdZ) {
+          frontWheelPivots.push(steerPivot);
+        }
+      }
+    }
+
     function tryLoadModel(index = 0) {
       if (index >= modelPaths.length) {
-        usePlaceholder('Car model failed to load — using placeholder');
+        usePlaceholder('Model file (.glb) not found — using placeholder truck');
         return;
       }
 
@@ -148,14 +199,6 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // This GLB is Z-up: local X is car length (+X is front), local Y is width, local Z is up.
-          // Use a right-handed rotation: local X -> -Z (forward), local Y -> -X, local Z -> +Y (up).
-          const axisFix = new THREE.Matrix4().makeBasis(
-            new THREE.Vector3(0, 0, -1),
-            new THREE.Vector3(-1, 0, 0),
-            new THREE.Vector3(0, 1, 0)
-          );
-          truckModel.quaternion.setFromRotationMatrix(axisFix);
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
@@ -170,16 +213,16 @@
           truckModel.position.x -= center.x;
           truckModel.position.z -= center.z;
           truckModel.position.y -= box.min.y;
+          baseModelY = truckModel.position.y;
 
           truckRoot.add(truckModel);
-          statusEl.textContent = 'Red Supercar Ready — Use GAS / BRAKE / STEER';
+          setupWheels(truckModel);
+
+          statusEl.textContent = `URAL-4320 Ready (${wheels.length} wheels active)`;
         },
         undefined,
         (err) => {
           console.warn('Failed path:', path, err);
-          if (index === 0) {
-            statusEl.textContent = 'GLB load error — trying fallback paths...';
-          }
           tryLoadModel(index + 1);
         }
       );
@@ -257,6 +300,8 @@
     });
 
     let speed = 0;
+    let wheelAngle = 0;
+    let steerAngle = 0;
     let prevTime = performance.now();
 
     function animate(now) {
@@ -283,15 +328,44 @@
       speed = THREE.MathUtils.clamp(speed, -10, mode.maxSpeed);
 
       const steerDir = (input.left ? -1 : 0) + (input.right ? 1 : 0);
+
+      // Front wheel steering angle
+      const targetSteer = -steerDir * 0.35;
+      steerAngle = THREE.MathUtils.lerp(steerAngle, targetSteer, dt * 10);
+      for (const fp of frontWheelPivots) {
+        fp.rotation.y = steerAngle;
+      }
+
+      // Spin all wheels according to speed
+      wheelAngle -= speed * dt * 2.4;
+      for (const w of wheels) {
+        w.rotation.x = wheelAngle;
+      }
+
+      // Horizontal Lane Movement + Body Tilt
       if (steerDir !== 0 && Math.abs(speed) > 0.2) {
         const sign = speed >= 0 ? 1 : -1;
         truckRoot.position.x += steerDir * mode.steerSpeed * sign * dt;
         truckRoot.position.x = THREE.MathUtils.clamp(truckRoot.position.x, -3.3, 3.3);
-        truckRoot.rotation.z = -steerDir * 0.045 * Math.min(Math.abs(speed) / 15, 1);
+        truckRoot.rotation.z = THREE.MathUtils.lerp(
+          truckRoot.rotation.z,
+          -steerDir * 0.055 * Math.min(Math.abs(speed) / 15, 1),
+          dt * 8
+        );
       } else {
         truckRoot.rotation.z = THREE.MathUtils.lerp(truckRoot.rotation.z, 0, dt * 8);
       }
 
+      // Subtle Suspension & Engine Bounce
+      if (truckModel) {
+        const bounceAmp = mode.name === 'OFF-ROAD' ? 0.03 : 0.012;
+        const bounce = Math.abs(speed) > 0.2
+          ? Math.sin(now * 0.028) * bounceAmp * Math.min(Math.abs(speed) / 10, 1.5)
+          : Math.sin(now * 0.015) * 0.004;
+        truckModel.position.y = baseModelY + bounce;
+      }
+
+      // Scroll Road Dashes
       for (const dash of dashes) {
         dash.position.z += speed * dt * 2.2;
         if (dash.position.z > 25) {
@@ -301,6 +375,7 @@
         }
       }
 
+      // Camera Views
       const camMode = camModes[camIndex];
       if (camMode === 'CHASE') {
         camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.75, 4.6, 10.5), dt * 6);
