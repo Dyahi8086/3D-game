@@ -123,6 +123,8 @@
       './URAL-4320.glb'
     ];
     const loader = new GLTFLoader();
+    const wheelNodes = [];
+    const WHEEL_RADIUS = 0.55;
 
     function usePlaceholder(msg) {
       statusEl.textContent = msg;
@@ -165,6 +167,13 @@
 
           // The GLB's nose points toward +Z; rotate it so forward driving faces -Z, away from the chase camera.
           truckModel.rotation.y = Math.PI;
+          wheelNodes.length = 0;
+          truckModel.traverse((node) => {
+            if (node.isMesh && /wheel|tire|tyre/i.test(node.name)) {
+              wheelNodes.push(node);
+            }
+          });
+          console.info('Wheel meshes found:', wheelNodes.map((wheel) => wheel.name));
           truckRoot.add(truckModel);
           statusEl.textContent = 'URAL-4320 Ready — Use GAS / BRAKE / STEER';
         },
@@ -259,6 +268,12 @@
       prevTime = now;
 
       const mode = modes[modeIndex];
+
+      // Roll every named wheel with signed vehicle speed: GAS forward, REV backward, BRAKE slows it naturally.
+      const wheelRoll = (speed * dt) / WHEEL_RADIUS;
+      for (const wheel of wheelNodes) {
+        wheel.rotation.x += wheelRoll;
+      }
 
       if (input.gas) {
         speed += mode.accel * dt;
