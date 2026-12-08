@@ -436,8 +436,8 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // Quadra GLB is Z-up and its length runs along Y: convert to Three.js Y-up, forward -Z.
-          truckModel.rotation.x = -Math.PI / 2;
+          // The GLB's Sketchfab root matrix already converts Z-up to Three.js Y-up
+          // and points the car forward along -Z. Do not rotate it a second time.
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
@@ -456,7 +456,7 @@
 
           truckRoot.add(truckModel);
           truckModel.updateMatrixWorld(true);
-          setupWheels(truckModel);
+          // Preserve the GLB's original wheel mesh transforms and positions.
 
           statusEl.textContent = `QUADRA V-TECH READY`; 
         },
