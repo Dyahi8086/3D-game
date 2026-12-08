@@ -156,73 +156,151 @@
       scene.add(edgeLine);
     }
 
-    // Mountain ridges on both sides, with rocky faces and snow highlights
-    function addMountainRange(side, seed) {
-      const nx = 34, nz = 90, width = 58, depth = 420;
-      const vertices = [], colors = [], indices = [];
-      let seedValue = seed;
-      const rand = () => {
-        seedValue = (seedValue * 16807) % 2147483647;
-        return (seedValue - 1) / 2147483646;
+    // Continuously moving scenery chunks: forest, rocky off-road, river and bridges
+    const sceneryChunks = [];
+    const CHUNK_LENGTH = 35;
+    const SCENERY_LOOP = CHUNK_LENGTH * 12;
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x59432d, roughness: 1 });
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x183d2b, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x28553a, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x3d6842, roughness: 1 })
+    ];
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x626765, roughness: 1, flatShading: true });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x287f9b, roughness: 0.22, metalness: 0.18,
+      transparent: true, opacity: 0.88
+    });
+
+    function seededRandom(seed) {
+      let value = seed;
+      return () => {
+        value = (value * 16807) % 2147483647;
+        return (value - 1) / 2147483646;
       };
-      const peaks = Array.from({ length: 18 }, (_, i) => ({
-        z: -270 + i * 25 + rand() * 14,
-        h: 13 + rand() * 24,
-        w: 7 + rand() * 12
-      }));
-      for (let iz = 0; iz <= nz; iz++) {
-        const z = -285 + (iz / nz) * depth;
-        for (let ix = 0; ix <= nx; ix++) {
-          const x = (ix / nx) * width;
-          let h = 1.2 + Math.sin(z * 0.035 + seed) * 1.8 + Math.sin(z * 0.11 + x * 0.08) * 1.2;
-          for (const p of peaks) {
-            const dz = (z - p.z) / 15;
-            const dx = (x - p.w * 0.6) / p.w;
-            h += p.h * Math.exp(-(dx * dx + dz * dz) * 1.6);
-          }
-          h *= Math.min(1, x / 8);
-          const worldX = side * (7 + x);
-          vertices.push(worldX, h, z);
-          const snow = THREE.MathUtils.smoothstep(h, 27, 34);
-          const rock = new THREE.Color().setRGB(
-            0.20 + snow * 0.58,
-            0.24 + snow * 0.60,
-            0.27 + snow * 0.62
+    }
+
+    function addTree(group, x, z, scale, rand) {
+      const tree = new THREE.Group();
+      tree.position.set(x, 0, z);
+      tree.scale.setScalar(scale);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 2.2, 7), trunkMat);
+      trunk.position.y = 1.1;
+      tree.add(trunk);
+      for (let layer = 0; layer < 3; layer++) {
+        const crown = new THREE.Mesh(
+          new THREE.ConeGeometry(1.05 - layer * 0.18, 2.15, 8),
+          leafMats[Math.floor(rand() * leafMats.length)]
+        );
+        crown.position.y = 2.25 + layer * 0.85;
+        tree.add(crown);
+      }
+      group.add(tree);
+    }
+
+    function addSceneryChunk(index) {
+      const group = new THREE.Group();
+      group.position.z = -SCENERY_LOOP + index * CHUNK_LENGTH;
+      const rand = seededRandom(300 + index * 97);
+      const kind = index % 6;
+
+      // Uneven mountain slopes and separate rocky peaks, different in every segment
+      for (const side of [-1, 1]) {
+        const ridge = new THREE.Mesh(
+          new THREE.ConeGeometry(10 + rand() * 9, 17 + rand() * 22, 7),
+          new THREE.MeshStandardMaterial({
+            color: kind === 2 ? 0x6f7778 : 0x59665c,
+            roughness: 1, flatShading: true
+          })
+        );
+        ridge.position.set(side * (19 + rand() * 14), 5 + rand() * 5, -10 + rand() * 20);
+        ridge.scale.set(1.25, 1, 1.8);
+        group.add(ridge);
+
+        // Near roadside jungle trees or sparse mountain pines
+        const treeCount = kind === 3 ? 2 : 5;
+        for (let t = 0; t < treeCount; t++) {
+          addTree(
+            group,
+            side * (7.5 + rand() * 9),
+            -15 + rand() * 30,
+            0.8 + rand() * 1.5,
+            rand
           );
-          colors.push(rock.r, rock.g, rock.b);
-          if (ix < nx && iz < nz) {
-            const a = iz * (nx + 1) + ix;
-            const b = a + nx + 1;
-            if (side > 0) indices.push(a, b, a + 1, b, b + 1, a + 1);
-            else indices.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+
+        // Rock piles along the shoulder
+        for (let k = 0; k < 4; k++) {
+          const rock = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.6 + rand() * 1.6, 1),
+            rockMat
+          );
+          rock.position.set(side * (6.8 + rand() * 5), 0.35, -16 + rand() * 32);
+          rock.scale.y = 0.55 + rand() * 0.8;
+          group.add(rock);
+        }
+      }
+
+      // River crossing and a small road bridge every sixth section
+      if (kind === 2) {
+        const river = new THREE.Mesh(new THREE.PlaneGeometry(58, 13), waterMat);
+        river.rotation.x = -Math.PI / 2;
+        river.position.set(0, 0.015, 0);
+        group.add(river);
+
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(10.8, 0.28, 13),
+          new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.9 })
+        );
+        deck.position.set(0, 0.18, 0);
+        group.add(deck);
+
+        for (const side of [-1, 1]) {
+          const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.8, 13),
+            new THREE.MeshStandardMaterial({ color: 0x555b5c, metalness: 0.45, roughness: 0.55 })
+          );
+          rail.position.set(side * 5.05, 0.72, 0);
+          group.add(rail);
+          for (let p = -5; p <= 5; p += 2.5) {
+            const post = new THREE.Mesh(
+              new THREE.BoxGeometry(0.2, 1.05, 0.2),
+              rail.material
+            );
+            post.position.set(side * 5.05, 0.55, p);
+            group.add(post);
           }
         }
       }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      const mountain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide
-      }));
-      scene.add(mountain);
 
-      // Scattered dark rock outcrops near the road
-      for (let i = 0; i < 38; i++) {
-        const z = -260 + rand() * 390;
-        const x = side * (8 + rand() * 8);
-        const rock = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.7 + rand() * 2.2, 0),
-          new THREE.MeshStandardMaterial({ color: 0x555b58, roughness: 1, flatShading: true })
-        );
-        rock.position.set(x, 0.2 + rand() * 1.1, z);
-        rock.scale.y = 0.55 + rand() * 1.2;
-        scene.add(rock);
+      // Forest-heavy sections and a rough off-road clearing alternate with mountain passes
+      if (kind === 0 || kind === 4) {
+        for (const side of [-1, 1]) {
+          for (let t = 0; t < 7; t++) {
+            addTree(group, side * (8 + rand() * 20), -16 + rand() * 32, 0.9 + rand() * 1.7, rand);
+          }
+        }
       }
+      if (kind === 3) {
+        const dirtMat = new THREE.MeshStandardMaterial({ color: 0x76664b, roughness: 1 });
+        const clearing = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), dirtMat);
+        clearing.rotation.x = -Math.PI / 2;
+        clearing.position.set(15, 0.008, 0);
+        group.add(clearing);
+        for (let r = 0; r < 12; r++) {
+          const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + rand() * 1.5, 1), rockMat);
+          boulder.position.set(8 + rand() * 18, 0.4, -15 + rand() * 30);
+          boulder.scale.y = 0.6;
+          group.add(boulder);
+        }
+      }
+
+      scene.add(group);
+      sceneryChunks.push(group);
     }
-    addMountainRange(-1, 17);
-    addMountainRange(1, 39);
+
+    for (let i = 0; i < 12; i++) addSceneryChunk(i);
 
     // Moving Road Dashes
     const dashes = [];
@@ -323,9 +401,7 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // Face the truck toward the road's forward direction (-Z).
-          truckModel.rotation.y = Math.PI;
-          // Keep the truck GLB upright (Y-up).
+          // Keep the truck GLB's original forward direction; the extra half-turn made it drive backwards.
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
@@ -491,14 +567,17 @@
         truckModel.position.y = baseModelY + bounce;
       }
 
-      // Scroll Road Dashes
+      // Scroll lane markings and recycle scenery so new places appear as the truck advances
+      const worldTravel = speed * dt * 2.2;
       for (const dash of dashes) {
-        dash.position.z += speed * dt * 2.2;
-        if (dash.position.z > 35) {
-          dash.position.z -= 420;
-        } else if (dash.position.z < -385) {
-          dash.position.z += 420;
-        }
+        dash.position.z += worldTravel;
+        if (dash.position.z > 35) dash.position.z -= 420;
+        else if (dash.position.z < -385) dash.position.z += 420;
+      }
+      for (const chunk of sceneryChunks) {
+        chunk.position.z += worldTravel;
+        if (chunk.position.z > 35) chunk.position.z -= SCENERY_LOOP;
+        else if (chunk.position.z < -SCENERY_LOOP + 35) chunk.position.z += SCENERY_LOOP;
       }
 
       // Camera Views
