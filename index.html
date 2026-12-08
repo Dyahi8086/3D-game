@@ -158,6 +158,37 @@
       scene.add(edgeLine);
     }
 
+    // Racing circuit: concrete safety walls, fence posts and rubber skid marks
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x777b7d, roughness: 0.94 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x30383c, metalness: 0.65, roughness: 0.55 });
+    for (const side of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.15, 600), barrierMat);
+      wall.position.set(side * 8.65, 0.57, -115);
+      scene.add(wall);
+
+      for (let z = -410; z <= 180; z += 5) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), fenceMat);
+        post.position.set(side * 9.05, 2.0, z);
+        scene.add(post);
+      }
+      for (const y of [1.2, 2.1, 2.8]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 600), fenceMat);
+        rail.position.set(side * 9.05, y, -115);
+        scene.add(rail);
+      }
+    }
+
+    // Long rubber braking marks on the asphalt
+    const skidMat = new THREE.MeshBasicMaterial({ color: 0x242628, transparent: true, opacity: 0.22 });
+    for (let lane = -1; lane <= 1; lane++) {
+      for (let pair = 0; pair < 2; pair++) {
+        const skid = new THREE.Mesh(new THREE.PlaneGeometry(0.16 + pair * 0.05, 500), skidMat);
+        skid.rotation.x = -Math.PI / 2;
+        skid.position.set(lane * 2.2 + (pair ? 0.42 : -0.42), 0.018, -115);
+        scene.add(skid);
+      }
+    }
+
     // Continuously moving scenery chunks: forest, rocky off-road, river and bridges
     const sceneryChunks = [];
     const CHUNK_LENGTH = 35;
@@ -309,11 +340,13 @@
     const dashGeo = new THREE.PlaneGeometry(0.22, 3.4);
     const dashMat = new THREE.MeshStandardMaterial({ color: 0xf2f0e9, roughness: 0.8 });
     for (let i = 0; i < 42; i++) {
-      const dash = new THREE.Mesh(dashGeo, dashMat);
-      dash.rotation.x = -Math.PI / 2;
-      dash.position.set(0, 0.035, i * 10 - 250);
-      scene.add(dash);
-      dashes.push(dash);
+      for (const laneX of [-2.25, 2.25]) {
+        const dash = new THREE.Mesh(dashGeo, dashMat);
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(laneX, 0.035, i * 10 - 250);
+        scene.add(dash);
+        dashes.push(dash);
+      }
     }
 
     // Truck Wrapper
