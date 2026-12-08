@@ -123,19 +123,6 @@
       './URAL-4320.glb'
     ];
     const loader = new GLTFLoader();
-    const wheelNodes = [];
-    const WHEEL_RADIUS = 0.55;
-
-    function getWheelAxleAxis(node) {
-      let mesh = null;
-      node.traverse((child) => { if (!mesh && child.isMesh && child.geometry) mesh = child; });
-      if (!mesh) return new THREE.Vector3(1, 0, 0);
-      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-      const box = mesh.geometry.boundingBox;
-      const dims = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
-      const axleIndex = dims.indexOf(Math.min(...dims));
-      return axleIndex === 0 ? new THREE.Vector3(1, 0, 0) : axleIndex === 1 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
-    }
 
     function usePlaceholder(msg) {
       statusEl.textContent = msg;
@@ -178,15 +165,6 @@
 
           // The GLB's nose points toward +Z; rotate it so forward driving faces -Z, away from the chase camera.
           truckModel.rotation.y = Math.PI;
-          wheelNodes.length = 0;
-          truckModel.traverse((node) => {
-            // GLB wheel pivots can be Groups; infer each axle from the tyre geometry's thinnest local dimension.
-            if (/wheel|tire|tyre/i.test(node.name || '')) {
-              const axis = getWheelAxleAxis(node);
-              wheelNodes.push({ node, axis });
-            }
-          });
-          console.info('Wheel pivots found:', wheelNodes.map(({ node, axis }) => ({ name: node.name, axis: axis.toArray() })));
           truckRoot.add(truckModel);
           statusEl.textContent = 'URAL-4320 Ready — Use GAS / BRAKE / STEER';
         },
@@ -281,13 +259,6 @@
       prevTime = now;
 
       const mode = modes[modeIndex];
-
-      // Roll every named wheel with signed vehicle speed: GAS forward, REV backward, BRAKE slows it naturally.
-      const wheelRoll = (speed * dt) / WHEEL_RADIUS;
-      for (const wheel of wheelNodes) {
-        // Rotate around each tyre's detected axle, reversing naturally with negative speed.
-        wheel.node.rotateOnAxis(wheel.axis, wheelRoll);
-      }
 
       if (input.gas) {
         speed += mode.accel * dt;
