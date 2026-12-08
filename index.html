@@ -121,7 +121,7 @@
     let baseModelY = 0;
 
     const modelPaths = [
-      './assets/ural-4320_soviet-army_truck_(1).glb',
+      './assets/red_supercar_detailed.glb',
       './assets/ural-4320.glb',
       './ural-4320.glb',
       './URAL-4320.glb'
@@ -199,6 +199,13 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
+          // Convert the car GLB's Z-up axes to the game's Y-up coordinates.
+          const carAxisFix = new THREE.Matrix4().makeBasis(
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(-1, 0, 0),
+            new THREE.Vector3(0, 1, 0)
+          );
+          truckModel.quaternion.setFromRotationMatrix(carAxisFix);
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
