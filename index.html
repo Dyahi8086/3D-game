@@ -199,13 +199,7 @@
         path,
         (gltf) => {
           truckModel = gltf.scene;
-          // Convert the car GLB's Z-up axes to the game's Y-up coordinates.
-          const carAxisFix = new THREE.Matrix4().makeBasis(
-            new THREE.Vector3(0, 0, -1),
-            new THREE.Vector3(-1, 0, 0),
-            new THREE.Vector3(0, 1, 0)
-          );
-          truckModel.quaternion.setFromRotationMatrix(carAxisFix);
+          // Keep the truck GLB's native glTF orientation (Y-up).
           const box = new THREE.Box3().setFromObject(truckModel);
           const size = new THREE.Vector3();
           box.getSize(size);
@@ -223,7 +217,6 @@
           baseModelY = truckModel.position.y;
 
           truckRoot.add(truckModel);
-          setupWheels(truckModel);
 
           statusEl.textContent = `URAL-4320 Ready (${wheels.length} wheels active)`;
         },
