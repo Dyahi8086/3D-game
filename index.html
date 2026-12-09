@@ -3,15 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Quadra V-Tech Racing</title>
-  <link rel="stylesheet" href="style.css" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <meta name="theme-color" content="#080d12" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/svg+xml" href="./assets/app-icon.svg" />
-  <link rel="apple-touch-icon" href="./assets/app-icon.svg" />
+  <title>Quadra V-Tech 3D Racing & Cockpit Drive</title>
   <script type="importmap">
     {
       "imports": {
@@ -20,395 +12,370 @@
       }
     }
   </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0d131a;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none;
+    }
+    #game-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    /* Top Bar */
+    #hud-top {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 20; pointer-events: none;
+    }
+    .hud-group { display: flex; gap: 8px; pointer-events: auto; }
+    .glass-pill {
+      background: rgba(12, 18, 28, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(8px);
+      color: #f8fafc; border-radius: 10px;
+      padding: 8px 12px; font-size: 12px; font-weight: 800;
+      letter-spacing: 0.05em; cursor: pointer;
+    }
+    .glass-pill.active-mode { border-color: #38bdf8; color: #38bdf8; }
+
+    #status-banner {
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+      z-index: 20; background: rgba(12, 18, 28, 0.68);
+      color: #e2e8f0; font-size: 11px; padding: 4px 12px;
+      border-radius: 999px; pointer-events: none; white-space: nowrap;
+    }
+
+    /* Bottom Center Digital Speedometer & Gear (AT) */
+    #speedo-cluster {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 20; pointer-events: none;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.45), rgba(10, 15, 25, 0.85));
+      border-top: 2px solid rgba(255, 255, 255, 0.45);
+      border-radius: 16px 16px 10px 10px;
+      padding: 8px 20px; display: flex; align-items: center; gap: 14px;
+      color: #ffffff;
+    }
+    .speed-num { font-size: 28px; font-weight: 900; line-height: 1; }
+    .speed-unit { font-size: 10px; color: #94a3b8; font-weight: 700; text-align: center; }
+    .divider { width: 1px; height: 28px; background: rgba(255, 255, 255, 0.3); }
+    .gear-num { font-size: 24px; font-weight: 900; color: #f43f5e; line-height: 1; }
+
+    /* Screenshot-Style Transparent Steering & Pedals */
+    #controls {
+      position: fixed; bottom: 18px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      z-index: 20; pointer-events: none;
+    }
+    .steer-wrap, .pedal-wrap { display: flex; gap: 12px; align-items: flex-end; pointer-events: auto; }
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.38);
+      backdrop-filter: blur(4px);
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 800; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: transform 0.08s, background 0.08s;
+    }
+    .hud-btn:active, .hud-btn.active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.24);
+      border-color: #ffffff;
+    }
+    .steer-btn { width: 68px; height: 68px; border-radius: 18px; font-size: 24px; }
+    .rev-btn { width: 52px; height: 56px; border-radius: 12px; font-size: 12px; }
+    .brake-btn { width: 72px; height: 64px; border-radius: 14px; font-size: 13px; border-color: rgba(248, 113, 113, 0.65); }
+    .race-btn { width: 66px; height: 112px; border-radius: 14px; font-size: 14px; border-color: rgba(74, 222, 128, 0.75); }
+  </style>
 </head>
 <body>
   <div id="game-container"></div>
 
-  <!-- Landscape racing HUD -->
+  <!-- Top Controls: Camera View (Chase / Cockpit / Hood) & Driving Mode -->
   <div id="hud-top">
-    <div class="top-left">
-      <button id="mode-btn" type="button" class="pill-btn">NORMAL</button>
-      <button id="cam-btn" type="button" class="pill-btn">CHASE</button>
-      <button id="install-btn" type="button" class="pill-btn install-btn">INSTALL APP</button>
+    <div class="hud-group">
+      <button id="cam-btn" type="button" class="glass-pill active-mode">CAM: CHASE</button>
+      <button id="reset-cam-btn" type="button" class="glass-pill">360° RESET</button>
     </div>
-    <div id="race-timer">00:00.000</div>
-    <div id="position-panel"><small>POSITION</small><strong>1 <i>/ 8</i></strong></div>
+    <div class="hud-group">
+      <button id="mode-btn" type="button" class="glass-pill">MODE: SPORT</button>
+    </div>
   </div>
 
-  <div id="status-banner">Loading Quadra V-Tech...</div>
+  <div id="status-banner">Loading Quadra V-Tech... (Drag finger to rotate 360°)</div>
 
+  <!-- Bottom Speedometer -->
+  <div id="speedo-cluster">
+    <div>
+      <div id="speed-value" class="speed-num">0</div>
+      <div class="speed-unit">KM/H</div>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <div id="gear-value" class="gear-num">N</div>
+      <div class="speed-unit">AT</div>
+    </div>
+  </div>
+
+  <!-- Bottom Steering & Pedals -->
   <div id="controls">
-    <div class="steer-group">
-      <button id="btn-left" type="button" class="ctrl-btn steer-btn" aria-label="Steer Left">‹</button>
-      <button id="btn-right" type="button" class="ctrl-btn steer-btn" aria-label="Steer Right">›</button>
+    <div class="steer-wrap">
+      <button id="btn-left" type="button" class="hud-btn steer-btn" aria-label="Left">◀</button>
+      <button id="btn-right" type="button" class="hud-btn steer-btn" aria-label="Right">▶</button>
     </div>
-
-    <div id="speed-cluster">
-      <div class="speed-arc"><span></span></div>
-      <div class="speed-reading"><strong id="speed-value">0</strong><small>KM/H</small></div>
-      <div id="gear-value">N <small>AT</small></div>
-    </div>
-
-    <div class="pedal-group">
-      <button id="btn-reverse" type="button" class="ctrl-btn rev-btn">R</button>
-      <button id="btn-brake" type="button" class="ctrl-btn brake-btn">BRAKE</button>
-      <button id="btn-gas" type="button" class="ctrl-btn gas-btn">GAS</button>
+    <div class="pedal-wrap">
+      <button id="btn-reverse" type="button" class="hud-btn rev-btn">REV</button>
+      <button id="btn-brake" type="button" class="hud-btn brake-btn">BRAKE</button>
+      <button id="btn-gas" type="button" class="hud-btn race-btn">RACE</button>
     </div>
   </div>
-
-  <div id="rotate-hint">Please rotate your phone horizontally</div>
-  <div id="model-credit">Quadra V-Tech by Kreanym · CC BY 4.0</div>
-
-  <script type="module">
+    <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const container = document.getElementById('game-container');
     const speedEl = document.getElementById('speed-value');
-    const modeBtn = document.getElementById('mode-btn');
+    const gearEl = document.getElementById('gear-value');
     const camBtn = document.getElementById('cam-btn');
+    const resetCamBtn = document.getElementById('reset-cam-btn');
+    const modeBtn = document.getElementById('mode-btn');
     const statusEl = document.getElementById('status-banner');
 
+    // Scene & Atmosphere
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x8fa9b9);
-    scene.fog = new THREE.Fog(0x8fa9b9, 90, 260);
+    scene.background = new THREE.Color(0x7ec0ee);
+    scene.fog = new THREE.FogExp2(0x8ec5ea, 0.0045);
 
-    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 500);
-    camera.position.set(0, 5.2, 12.8);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 600);
+    camera.position.set(0, 3.2, 7.5);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+
+    // 360 Touch / Mouse Orbit Controls
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.07;
+    orbit.enablePan = false;
+    orbit.minDistance = 0.25;
+    orbit.maxDistance = 26;
+    orbit.maxPolarAngle = Math.PI * 0.49;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4d3b, 1.1));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    dirLight.position.set(12, 22, 10);
-    scene.add(dirLight);
+    // Realistic Sun & Sky Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 1.15);
+    scene.add(hemiLight);
 
-    // High-detail mountain highway environment
-    function makeNoiseTexture(base, speckle, size = 2048) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = base;
-      ctx.fillRect(0, 0, size, size);
-      const image = ctx.getImageData(0, 0, size, size);
-      for (let i = 0; i < image.data.length; i += 4) {
-        const n = (Math.random() - 0.5) * speckle;
-        image.data[i] = Math.max(0, Math.min(255, image.data[i] + n));
-        image.data[i + 1] = Math.max(0, Math.min(255, image.data[i + 1] + n));
-        image.data[i + 2] = Math.max(0, Math.min(255, image.data[i + 2] + n));
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
+    sunLight.position.set(28, 45, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 160;
+    const d = 35;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // Procedural High-Detail Asphalt Road Texture
+    function createRoadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#36393f';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Asphalt grain & tire skid marks
+      for (let i = 0; i < 9000; i++) {
+        const v = 42 + Math.floor(Math.random() * 34);
+        ctx.fillStyle = `rgb(${v},${v},${v + 2})`;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
       }
-      ctx.putImageData(image, 0, 0);
-      for (let i = 0; i < 18000; i++) {
-        const x = Math.random() * size, y = Math.random() * size;
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.06)';
-        ctx.fillRect(x, y, Math.random() * 3 + 1, Math.random() * 3 + 1);
+      ctx.fillStyle = 'rgba(18, 20, 24, 0.25)';
+      ctx.fillRect(110, 0, 24, 512);
+      ctx.fillRect(230, 0, 24, 512);
+      ctx.fillRect(360, 0, 24, 512);
+
+      // Outer white lines
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(18, 0, 8, 512);
+      ctx.fillRect(486, 0, 8, 512);
+
+      // Center dashed lane dividers
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (let y = 0; y < 512; y += 64) {
+        ctx.fillRect(172, y + 10, 6, 32);
+        ctx.fillRect(334, y + 10, 6, 32);
       }
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 28);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       return tex;
     }
 
-    const asphaltTex = makeNoiseTexture('#34383b', 34);
-    asphaltTex.repeat.set(2, 34);
-    const asphaltBump = makeNoiseTexture('#808080', 90);
-    asphaltBump.repeat.set(2, 34);
+    const roadTex = createRoadTexture();
+    const ROAD_WIDTH = 18;
+    const WORLD_LEN = 480;
 
-    const terrain = new THREE.Mesh(
-      new THREE.PlaneGeometry(520, 420),
+    // Wide Racing Track
+    const roadMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROAD_WIDTH, WORLD_LEN),
+      new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.78, metalness: 0.08 })
+    );
+    roadMesh.rotation.x = -Math.PI / 2;
+    roadMesh.receiveShadow = true;
+    scene.add(roadMesh);
+
+    // Side Grass Terrain
+    const grassMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(520, WORLD_LEN),
+      new THREE.MeshStandardMaterial({ color: 0x3b6e2c, roughness: 0.95 })
+    );
+    grassMesh.rotation.x = -Math.PI / 2;
+    grassMesh.position.y = -0.05;
+    grassMesh.receiveShadow = true;
+    scene.add(grassMesh);
+
+    // Sparkling Water Lake / River on Right Side
+    const waterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, WORLD_LEN),
       new THREE.MeshStandardMaterial({
-        color: 0x53664b, map: makeNoiseTexture('#53664b', 45),
-        roughness: 1
+        color: 0x0284c7, roughness: 0.14, metalness: 0.82
       })
     );
-    terrain.rotation.x = -Math.PI / 2;
-    terrain.position.set(0, -0.08, -75);
-    scene.add(terrain);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.set(125, -0.02, 0);
+    scene.add(waterMesh);
 
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 600),
-      new THREE.MeshStandardMaterial({
-        color: 0x777777, map: asphaltTex, bumpMap: asphaltBump,
-        bumpScale: 0.075, roughness: 0.96, metalness: 0.02
-      })
-    );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.005, -115);
-    scene.add(road);
+    // Concrete Track Barriers (Left & Right)
+    const barrierGeo = new THREE.BoxGeometry(0.7, 1.0, WORLD_LEN);
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+    const leftBarrier = new THREE.Mesh(barrierGeo, barrierMat);
+    leftBarrier.position.set(-ROAD_WIDTH / 2 - 0.35, 0.5, 0);
+    leftBarrier.castShadow = true;
+    leftBarrier.receiveShadow = true;
+    scene.add(leftBarrier);
 
-    // Road shoulders and painted edge lines
-    for (const side of [-1, 1]) {
-      const shoulder = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.4, 600),
-        new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 1, map: makeNoiseTexture('#77736a', 48) })
-      );
-      shoulder.rotation.x = -Math.PI / 2;
-      shoulder.position.set(side * 7.7, 0.012, -115);
-      scene.add(shoulder);
+    const rightBarrier = new THREE.Mesh(barrierGeo, barrierMat);
+    rightBarrier.position.set(ROAD_WIDTH / 2 + 0.35, 0.5, 0);
+    rightBarrier.castShadow = true;
+    rightBarrier.receiveShadow = true;
+    scene.add(rightBarrier);
 
-      const edgeLine = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.16, 600),
-        new THREE.MeshBasicMaterial({ color: 0xe8e4d7 })
-      );
-      edgeLine.rotation.x = -Math.PI / 2;
-      edgeLine.position.set(side * 6.85, 0.025, -115);
-      scene.add(edgeLine);
-    }
+    // Scrolling Scenery: Trees, Mountains & Light Poles
+    const worldProps = [];
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22662a, roughness: 0.85 });
+    const mountainMat = new THREE.MeshStandardMaterial({ color: 0x576574, roughness: 0.92, flatShading: true });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
 
-    // Racing circuit: concrete safety walls, fence posts and rubber skid marks
-    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x777b7d, roughness: 0.94 });
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x30383c, metalness: 0.65, roughness: 0.55 });
-    for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.15, 600), barrierMat);
-      wall.position.set(side * 8.65, 0.57, -115);
-      scene.add(wall);
-
-      for (let z = -410; z <= 180; z += 5) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), fenceMat);
-        post.position.set(side * 9.05, 2.0, z);
-        scene.add(post);
-      }
-      for (const y of [1.2, 2.1, 2.8]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 600), fenceMat);
-        rail.position.set(side * 9.05, y, -115);
-        scene.add(rail);
-      }
-    }
-
-    // Long rubber braking marks on the asphalt
-    const skidMat = new THREE.MeshBasicMaterial({ color: 0x242628, transparent: true, opacity: 0.22 });
-    for (let lane = -1; lane <= 1; lane++) {
-      for (let pair = 0; pair < 2; pair++) {
-        const skid = new THREE.Mesh(new THREE.PlaneGeometry(0.16 + pair * 0.05, 500), skidMat);
-        skid.rotation.x = -Math.PI / 2;
-        skid.position.set(lane * 2.2 + (pair ? 0.42 : -0.42), 0.018, -115);
-        scene.add(skid);
-      }
-    }
-
-    // Continuously moving scenery chunks: forest, rocky off-road, river and bridges
-    const sceneryChunks = [];
-    const CHUNK_LENGTH = 35;
-    const SCENERY_LOOP = CHUNK_LENGTH * 12;
-
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x59432d, roughness: 1 });
-    const leafMats = [
-      new THREE.MeshStandardMaterial({ color: 0x183d2b, roughness: 1 }),
-      new THREE.MeshStandardMaterial({ color: 0x28553a, roughness: 1 }),
-      new THREE.MeshStandardMaterial({ color: 0x3d6842, roughness: 1 })
-    ];
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x626765, roughness: 1, flatShading: true });
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x287f9b, roughness: 0.22, metalness: 0.18,
-      transparent: true, opacity: 0.88
-    });
-
-    function seededRandom(seed) {
-      let value = seed;
-      return () => {
-        value = (value * 16807) % 2147483647;
-        return (value - 1) / 2147483646;
-      };
-    }
-
-    function addTree(group, x, z, scale, rand) {
-      const tree = new THREE.Group();
-      tree.position.set(x, 0, z);
-      tree.scale.setScalar(scale);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 2.2, 7), trunkMat);
+    function makeTree(x, z) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.2, 7), trunkMat);
       trunk.position.y = 1.1;
-      tree.add(trunk);
-      for (let layer = 0; layer < 3; layer++) {
-        const crown = new THREE.Mesh(
-          new THREE.ConeGeometry(1.05 - layer * 0.18, 2.15, 8),
-          leafMats[Math.floor(rand() * leafMats.length)]
-        );
-        crown.position.y = 2.25 + layer * 0.85;
-        tree.add(crown);
-      }
-      group.add(tree);
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.6, 8), leafMat);
+      crown1.position.y = 3.4;
+      crown1.castShadow = true;
+      g.add(crown1);
+
+      const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.8, 8), leafMat);
+      crown2.position.y = 5.0;
+      g.add(crown2);
+
+      g.position.set(x, 0, z);
+      scene.add(g);
+      worldProps.push(g);
     }
 
-    function addSceneryChunk(index) {
-      const group = new THREE.Group();
-      group.position.z = -SCENERY_LOOP + index * CHUNK_LENGTH;
-      const rand = seededRandom(300 + index * 97);
-      const kind = index % 6;
+    function makeMountain(x, z, scale) {
+      const g = new THREE.Group();
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(16 * scale, 28 * scale, 6), mountainMat);
+      peak.position.y = 14 * scale;
+      g.add(peak);
 
-      // Uneven mountain slopes and separate rocky peaks, different in every segment
-      for (const side of [-1, 1]) {
-        const ridge = new THREE.Mesh(
-          new THREE.ConeGeometry(10 + rand() * 9, 17 + rand() * 22, 7),
-          new THREE.MeshStandardMaterial({
-            color: kind === 2 ? 0x6f7778 : 0x59665c,
-            roughness: 1, flatShading: true
-          })
-        );
-        ridge.position.set(side * (19 + rand() * 14), 5 + rand() * 5, -10 + rand() * 20);
-        ridge.scale.set(1.25, 1, 1.8);
-        group.add(ridge);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(5.5 * scale, 9.5 * scale, 6), snowMat);
+      cap.position.y = 23.2 * scale;
+      g.add(cap);
 
-        // Near roadside jungle trees or sparse mountain pines
-        const treeCount = kind === 3 ? 2 : 5;
-        for (let t = 0; t < treeCount; t++) {
-          addTree(
-            group,
-            side * (7.5 + rand() * 9),
-            -15 + rand() * 30,
-            0.8 + rand() * 1.5,
-            rand
-          );
-        }
-
-        // Rock piles along the shoulder
-        for (let k = 0; k < 4; k++) {
-          const rock = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.6 + rand() * 1.6, 1),
-            rockMat
-          );
-          rock.position.set(side * (6.8 + rand() * 5), 0.35, -16 + rand() * 32);
-          rock.scale.y = 0.55 + rand() * 0.8;
-          group.add(rock);
-        }
-      }
-
-      // River crossing and a small road bridge every sixth section
-      if (kind === 2) {
-        const river = new THREE.Mesh(new THREE.PlaneGeometry(58, 13), waterMat);
-        river.rotation.x = -Math.PI / 2;
-        river.position.set(0, 0.015, 0);
-        group.add(river);
-
-        const deck = new THREE.Mesh(
-          new THREE.BoxGeometry(10.8, 0.28, 13),
-          new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.9 })
-        );
-        deck.position.set(0, 0.18, 0);
-        group.add(deck);
-
-        for (const side of [-1, 1]) {
-          const rail = new THREE.Mesh(
-            new THREE.BoxGeometry(0.18, 0.8, 13),
-            new THREE.MeshStandardMaterial({ color: 0x555b5c, metalness: 0.45, roughness: 0.55 })
-          );
-          rail.position.set(side * 5.05, 0.72, 0);
-          group.add(rail);
-          for (let p = -5; p <= 5; p += 2.5) {
-            const post = new THREE.Mesh(
-              new THREE.BoxGeometry(0.2, 1.05, 0.2),
-              rail.material
-            );
-            post.position.set(side * 5.05, 0.55, p);
-            group.add(post);
-          }
-        }
-      }
-
-      // Forest-heavy sections and a rough off-road clearing alternate with mountain passes
-      if (kind === 0 || kind === 4) {
-        for (const side of [-1, 1]) {
-          for (let t = 0; t < 7; t++) {
-            addTree(group, side * (8 + rand() * 20), -16 + rand() * 32, 0.9 + rand() * 1.7, rand);
-          }
-        }
-      }
-      if (kind === 3) {
-        const dirtMat = new THREE.MeshStandardMaterial({ color: 0x76664b, roughness: 1 });
-        const clearing = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), dirtMat);
-        clearing.rotation.x = -Math.PI / 2;
-        clearing.position.set(15, 0.008, 0);
-        group.add(clearing);
-        for (let r = 0; r < 12; r++) {
-          const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + rand() * 1.5, 1), rockMat);
-          boulder.position.set(8 + rand() * 18, 0.4, -15 + rand() * 30);
-          boulder.scale.y = 0.6;
-          group.add(boulder);
-        }
-      }
-
-      scene.add(group);
-      sceneryChunks.push(group);
+      g.position.set(x, -0.1, z);
+      scene.add(g);
+      worldProps.push(g);
     }
 
-    for (let i = 0; i < 12; i++) addSceneryChunk(i);
-
-    // Moving Road Dashes
-    const dashes = [];
-    const dashGeo = new THREE.PlaneGeometry(0.22, 3.4);
-    const dashMat = new THREE.MeshStandardMaterial({ color: 0xf2f0e9, roughness: 0.8 });
-    for (let i = 0; i < 42; i++) {
-      for (const laneX of [-2.25, 2.25]) {
-        const dash = new THREE.Mesh(dashGeo, dashMat);
-        dash.rotation.x = -Math.PI / 2;
-        dash.position.set(laneX, 0.035, i * 10 - 250);
-        scene.add(dash);
-        dashes.push(dash);
+    for (let i = 0; i < 36; i++) {
+      const z = i * 13 - 230;
+      makeTree(-14 - (i % 4) * 5, z);
+      makeTree(14 + (i % 3) * 4, z + 5);
+      if (i % 4 === 0) {
+        makeMountain(-65 - (i % 3) * 18, z, 0.9 + (i % 3) * 0.35);
       }
     }
 
-    // Truck Wrapper
-    const truckRoot = new THREE.Group();
-    scene.add(truckRoot);
-    let truckModel = null;
+    // Car Root & Cockpit Anchor
+    const carRoot = new THREE.Group();
+    scene.add(carRoot);
+
+    const cockpitEye = new THREE.Object3D();
+    cockpitEye.position.set(-0.36, 1.05, 0.12); // Driver inside-seat eye position
+    carRoot.add(cockpitEye);
+
+    const cockpitLookTarget = new THREE.Object3D();
+    cockpitLookTarget.position.set(-0.36, 0.98, -12);
+    carRoot.add(cockpitLookTarget);
+
+    let carModel = null;
     const wheels = [];
-    const frontWheelPivots = [];
-    let baseModelY = 0;
+    const frontPivots = [];
+    let carSize = new THREE.Vector3(2.0, 1.3, 4.5);
 
+    const loader = new GLTFLoader();
     const modelPaths = [
       './assets/cyberpunk_2077_-_quadra_v-tech.glb',
-      './assets/ural-4320_soviet-army_truck%20(1).glb',
-      './assets/ural-4320.glb',
-      './ural-4320.glb'
+      './cyberpunk_2077_-_quadra_v-tech.glb'
     ];
-    const loader = new GLTFLoader();
-
-    function usePlaceholder(msg) {
-      statusEl.textContent = msg;
-      const fallback = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 2.2, 6.5),
-        new THREE.MeshStandardMaterial({ color: 0x4b5d3b })
-      );
-      fallback.position.y = 1.1;
-      baseModelY = 1.1;
-      truckRoot.add(fallback);
-      truckModel = fallback;
-    }
 
     function setupWheels(rootObj) {
-      const wheelCandidates = [];
+      const candidates = [];
       rootObj.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
         const n = (child.name || '').toLowerCase();
-        const matName = child.material && child.material.name ? child.material.name.toLowerCase() : '';
-        if (n.includes('wheel') || n.includes('tire') || n.includes('rad') || matName === 'tire') {
-          wheelCandidates.push(child);
+        if (n.includes('wheel') || n.includes('tire') || n.includes('rim')) {
+          candidates.push(child);
         }
       });
 
-      if (wheelCandidates.length === 0) return;
+      const box = new THREE.Box3().setFromObject(rootObj);
+      const frontLimitZ = THREE.MathUtils.lerp(box.min.z, box.max.z, 0.42);
 
-      // Center pivot around each wheel's bounding box so it spins cleanly in place
-      const truckBox = new THREE.Box3().setFromObject(rootObj);
-      const frontThresholdZ = THREE.MathUtils.lerp(truckBox.min.z, truckBox.max.z, 0.35);
-
-      for (const obj of wheelCandidates) {
+      for (const obj of candidates) {
         if (!obj.parent) continue;
-        const box = new THREE.Box3().setFromObject(obj);
-        if (box.isEmpty()) continue;
+        const wBox = new THREE.Box3().setFromObject(obj);
+        if (wBox.isEmpty()) continue;
 
         const worldCenter = new THREE.Vector3();
-        box.getCenter(worldCenter);
-
+        wBox.getCenter(worldCenter);
         const parent = obj.parent;
         const localCenter = parent.worldToLocal(worldCenter.clone());
 
@@ -424,132 +391,120 @@
         spinPivot.add(obj);
 
         wheels.push(spinPivot);
-
-        if (worldCenter.z < frontThresholdZ) {
-          frontWheelPivots.push(steerPivot);
+        if (worldCenter.z < frontLimitZ) {
+          frontPivots.push(steerPivot);
         }
       }
     }
 
-    function tryLoadModel(index = 0) {
-      if (index >= modelPaths.length) {
-        usePlaceholder('Car model not found — using placeholder');
+    function loadCar(idx = 0) {
+      if (idx >= modelPaths.length) {
+        statusEl.textContent = 'GLB not found — using placeholder sports car';
+        const fallback = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 1.1, 4.4),
+          new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.6, roughness: 0.3 })
+        );
+        fallback.position.y = 0.6;
+        carRoot.add(fallback);
+        carModel = fallback;
         return;
       }
 
-      const path = modelPaths[index];
-      statusEl.textContent = `Loading ${path}...`;
-
       loader.load(
-        path,
+        modelPaths[idx],
         (gltf) => {
-          truckModel = gltf.scene;
-          // This GLB already faces down the road along -Z; keep its original orientation.
-          const box = new THREE.Box3().setFromObject(truckModel);
+          carModel = gltf.scene;
+          const box = new THREE.Box3().setFromObject(carModel);
           const size = new THREE.Vector3();
           box.getSize(size);
           const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          const targetLength = 7.2;
-          const scale = targetLength / maxDim;
-          truckModel.scale.setScalar(scale);
+          const scale = 4.6 / maxDim;
+          carModel.scale.setScalar(scale);
 
-          box.setFromObject(truckModel);
+          box.setFromObject(carModel);
+          box.getSize(carSize);
           const center = new THREE.Vector3();
           box.getCenter(center);
-          truckModel.position.x -= center.x;
-          truckModel.position.z -= center.z;
-          truckModel.position.y -= box.min.y;
-          baseModelY = truckModel.position.y;
 
-          truckRoot.add(truckModel);
-          truckModel.updateMatrixWorld(true);
-          // Preserve the GLB's original wheel mesh transforms and positions.
+          carModel.position.x -= center.x;
+          carModel.position.z -= center.z;
+          carModel.position.y -= box.min.y;
 
-          statusEl.textContent = `QUADRA V-TECH READY`; 
+          // Adjust inside cockpit camera relative to loaded car height
+          cockpitEye.position.set(-carSize.x * 0.19, carSize.y * 0.76, carSize.z * 0.04);
+          cockpitLookTarget.position.set(-carSize.x * 0.19, carSize.y * 0.72, -14);
+
+          carRoot.add(carModel);
+          setupWheels(carModel);
+          statusEl.textContent = 'Quadra V-Tech Ready — Drag 360° or tap CAM for Inside View';
         },
         undefined,
-        (err) => {
-          console.warn('Failed path:', path, err);
-          tryLoadModel(index + 1);
-        }
+        () => loadCar(idx + 1)
       );
     }
-    tryLoadModel();
+    loadCar();
+
+    // Camera Modes: CHASE (360 Orbit), COCKPIT (Inside Real Drive), HOOD
+    const camModes = ['CHASE', 'COCKPIT', 'HOOD'];
+    let camIdx = 0;
+
+    function applyCameraPreset() {
+      const mode = camModes[camIdx];
+      camBtn.textContent = `CAM: ${mode}`;
+      if (mode === 'CHASE') {
+        orbit.enabled = true;
+        orbit.minDistance = 2.6;
+        orbit.maxDistance = 22;
+        camera.position.set(carRoot.position.x, 2.8, 6.8);
+      } else if (mode === 'COCKPIT') {
+        orbit.enabled = true;
+        orbit.minDistance = 0.05;
+        orbit.maxDistance = 0.65;
+      } else {
+        orbit.enabled = true;
+        orbit.minDistance = 0.4;
+        orbit.maxDistance = 4.0;
+      }
+    }
+
+    camBtn.addEventListener('click', () => {
+      camIdx = (camIdx + 1) % camModes.length;
+      applyCameraPreset();
+    });
+
+    resetCamBtn.addEventListener('click', () => {
+      camIdx = 0;
+      applyCameraPreset();
+    });
 
     // Driving Modes
     const modes = [
-      { name: 'NORMAL', css: '', maxSpeed: 28, accel: 16, brakeForce: 28, steerSpeed: 2.2 },
-      { name: 'OFF-ROAD', css: 'mode-offroad', maxSpeed: 18, accel: 22, brakeForce: 34, steerSpeed: 1.8 },
-      { name: 'TURBO', css: 'mode-turbo', maxSpeed: 46, accel: 28, brakeForce: 26, steerSpeed: 2.5 }
+      { name: 'SPORT', maxSpeed: 42, accel: 24, brake: 38, steer: 5.2 },
+      { name: 'DRIFT', maxSpeed: 38, accel: 26, brake: 32, steer: 6.8 },
+      { name: 'HYPER', maxSpeed: 64, accel: 36, brake: 45, steer: 5.8 }
     ];
-    let modeIndex = 0;
-
-    function applyModeUI() {
-      const m = modes[modeIndex];
-      modeBtn.textContent = m.name;
-      modeBtn.className = `pill-btn ${m.css}`.trim();
-    }
+    let modeIdx = 0;
     modeBtn.addEventListener('click', () => {
-      modeIndex = (modeIndex + 1) % modes.length;
-      applyModeUI();
-    });
-    applyModeUI();
-
-    // Camera Modes
-    const camModes = ['CHASE', 'FRONT', 'TOP', 'COCKPIT', '360'];
-    let camIndex = 0;
-    let orbitYaw = 0;
-    let orbitPitch = 0.18;
-    let cameraDrag = null;
-    camBtn.addEventListener('click', () => {
-      camIndex = (camIndex + 1) % camModes.length;
-      camBtn.textContent = camModes[camIndex];
-      if (camModes[camIndex] === '360') {
-        statusEl.textContent = '360 CAMERA · DRAG TO LOOK AROUND';
-      }
+      modeIdx = (modeIdx + 1) % modes.length;
+      modeBtn.textContent = `MODE: ${modes[modeIdx].name}`;
     });
 
-    // Touch/mouse drag rotates the 360 camera all the way around the car.
-    renderer.domElement.addEventListener('pointerdown', (event) => {
-      if (camModes[camIndex] !== '360') return;
-      cameraDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      renderer.domElement.setPointerCapture(event.pointerId);
-      event.preventDefault();
-    });
-    renderer.domElement.addEventListener('pointermove', (event) => {
-      if (!cameraDrag || cameraDrag.id !== event.pointerId) return;
-      const dx = event.clientX - cameraDrag.x;
-      const dy = event.clientY - cameraDrag.y;
-      cameraDrag.x = event.clientX;
-      cameraDrag.y = event.clientY;
-      orbitYaw -= dx * 0.008;
-      orbitPitch = THREE.MathUtils.clamp(orbitPitch + dy * 0.006, -0.15, 0.9);
-      event.preventDefault();
-    });
-    const endCameraDrag = (event) => {
-      if (cameraDrag && cameraDrag.id === event.pointerId) cameraDrag = null;
-    };
-    renderer.domElement.addEventListener('pointerup', endCameraDrag);
-    renderer.domElement.addEventListener('pointercancel', endCameraDrag);
-
-    // Input State
+    // Controls Binding
     const input = { left: false, right: false, gas: false, brake: false, reverse: false };
-
-    function bindHoldButton(id, key) {
+    function bindBtn(id, key) {
       const el = document.getElementById(id);
-      const down = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
-      const up = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
-      el.addEventListener('pointerdown', down);
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointerleave', up);
-      el.addEventListener('pointercancel', up);
+      const on = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
+      const off = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
+      el.addEventListener('pointerdown', on);
+      el.addEventListener('pointerup', off);
+      el.addEventListener('pointerleave', off);
+      el.addEventListener('pointercancel', off);
     }
-
-    bindHoldButton('btn-left', 'left');
-    bindHoldButton('btn-right', 'right');
-    bindHoldButton('btn-gas', 'gas');
-    bindHoldButton('btn-brake', 'brake');
-    bindHoldButton('btn-reverse', 'reverse');
+    bindBtn('btn-left', 'left');
+    bindBtn('btn-right', 'right');
+    bindBtn('btn-gas', 'gas');
+    bindBtn('btn-brake', 'brake');
+    bindBtn('btn-reverse', 'reverse');
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
@@ -559,7 +514,6 @@
       if (k === ' ' || k === 's') input.brake = true;
       if (k === 'arrowdown' || k === 'r') input.reverse = true;
     });
-
     window.addEventListener('keyup', (e) => {
       const k = e.key.toLowerCase();
       if (k === 'arrowleft' || k === 'a') input.left = false;
@@ -576,182 +530,93 @@
     });
 
     let speed = 0;
-    let wheelAngle = 0;
-    let steerAngle = 0;
+    let wheelRot = 0;
+    let steerVisual = 0;
     let prevTime = performance.now();
-    // Request immersive landscape mode on the first touch (Android Chrome/PWA).
-    let immersiveRequested = false;
-    document.addEventListener('pointerdown', () => {
-      if (immersiveRequested) return;
-      immersiveRequested = true;
-      const fullscreenRequest = !document.fullscreenElement && document.documentElement.requestFullscreen
-        ? document.documentElement.requestFullscreen()
-        : Promise.resolve();
-      Promise.resolve(fullscreenRequest).catch(() => {}).then(() => {
-        if (screen.orientation && screen.orientation.lock) {
-          return screen.orientation.lock('landscape').catch(() => {});
-        }
-      });
-    }, { once: true });
-
-    const raceStartedAt = performance.now();
-    const timerEl = document.getElementById('race-timer');
-
 
     function animate(now) {
       requestAnimationFrame(animate);
       const dt = Math.min((now - prevTime) / 1000, 0.05);
       prevTime = now;
 
-      const mode = modes[modeIndex];
+      const m = modes[modeIdx];
 
-      if (input.gas) {
-        speed += mode.accel * dt;
-      } else if (input.reverse) {
-        speed -= mode.accel * 0.7 * dt;
-      } else {
-        speed *= Math.pow(0.25, dt);
-        if (Math.abs(speed) < 0.05) speed = 0;
+      if (input.gas) speed += m.accel * dt;
+      else if (input.reverse) speed -= m.accel * 0.65 * dt;
+      else {
+        speed *= Math.pow(0.32, dt);
+        if (Math.abs(speed) < 0.08) speed = 0;
       }
 
       if (input.brake) {
-        if (speed > 0) speed = Math.max(0, speed - mode.brakeForce * dt);
-        else if (speed < 0) speed = Math.min(0, speed + mode.brakeForce * dt);
+        if (speed > 0) speed = Math.max(0, speed - m.brake * dt);
+        else if (speed < 0) speed = Math.min(0, speed + m.brake * dt);
       }
 
-      speed = THREE.MathUtils.clamp(speed, -10, mode.maxSpeed);
+      speed = THREE.MathUtils.clamp(speed, -14, m.maxSpeed);
 
       const steerDir = (input.left ? -1 : 0) + (input.right ? 1 : 0);
+      steerVisual = THREE.MathUtils.lerp(steerVisual, -steerDir * 0.36, dt * 10);
+      for (const fp of frontPivots) fp.rotation.y = steerVisual;
 
-      // Front wheel steering angle
-      const targetSteer = -steerDir * 0.48;
-      steerAngle = THREE.MathUtils.lerp(steerAngle, targetSteer, dt * 10);
-      for (const fp of frontWheelPivots) {
-        fp.rotation.y = steerAngle;
-      }
+      wheelRot -= speed * dt * 2.8;
+      for (const w of wheels) w.rotation.x = wheelRot;
 
-      // Spin all wheels according to speed
-      wheelAngle -= speed * dt * 2.4;
-      for (const w of wheels) {
-        w.rotation.x = wheelAngle;
-      }
-
-      // Horizontal Lane Movement + Body Tilt
-      if (steerDir !== 0 && Math.abs(speed) > 0.2) {
-        const sign = speed >= 0 ? 1 : -1;
-        truckRoot.position.x += steerDir * mode.steerSpeed * sign * dt;
-        truckRoot.position.x = THREE.MathUtils.clamp(truckRoot.position.x, -3.3, 3.3);
-        truckRoot.rotation.z = THREE.MathUtils.lerp(
-          truckRoot.rotation.z,
-          -steerDir * 0.055 * Math.min(Math.abs(speed) / 15, 1),
-          dt * 8
-        );
+      // Car Steering & Yaw Angle on Wide Track
+      if (steerDir !== 0 && Math.abs(speed) > 0.25) {
+        const dirSign = speed >= 0 ? 1 : -1;
+        carRoot.position.x += steerDir * m.steer * dirSign * dt;
+        carRoot.position.x = THREE.MathUtils.clamp(carRoot.position.x, -ROAD_WIDTH / 2 + 1.4, ROAD_WIDTH / 2 - 1.4);
+        carRoot.rotation.y = THREE.MathUtils.lerp(carRoot.rotation.y, -steerDir * 0.14 * dirSign, dt * 8);
+        carRoot.rotation.z = THREE.MathUtils.lerp(carRoot.rotation.z, -steerDir * 0.04, dt * 8);
       } else {
-        truckRoot.rotation.z = THREE.MathUtils.lerp(truckRoot.rotation.z, 0, dt * 8);
+        carRoot.rotation.y = THREE.MathUtils.lerp(carRoot.rotation.y, 0, dt * 8);
+        carRoot.rotation.z = THREE.MathUtils.lerp(carRoot.rotation.z, 0, dt * 8);
       }
 
-      // Subtle Suspension & Engine Bounce
-      if (truckModel) {
-        const bounceAmp = mode.name === 'OFF-ROAD' ? 0.03 : 0.012;
-        const bounce = Math.abs(speed) > 0.2
-          ? Math.sin(now * 0.028) * bounceAmp * Math.min(Math.abs(speed) / 10, 1.5)
-          : Math.sin(now * 0.015) * 0.004;
-        truckModel.position.y = baseModelY + bounce;
+      // Scroll Road Texture & All Trees/Mountains
+      roadTex.offset.y -= speed * dt * 0.058;
+      for (const prop of worldProps) {
+        prop.position.z += speed * dt * 1.4;
+        if (prop.position.z > 40) prop.position.z -= WORLD_LEN;
+        else if (prop.position.z < -WORLD_LEN + 40) prop.position.z += WORLD_LEN;
       }
 
-      // Scroll lane markings and recycle scenery so new places appear as the truck advances
-      const worldTravel = speed * dt * 2.2;
-      for (const dash of dashes) {
-        dash.position.z += worldTravel;
-        if (dash.position.z > 35) dash.position.z -= 420;
-        else if (dash.position.z < -385) dash.position.z += 420;
-      }
-      for (const chunk of sceneryChunks) {
-        chunk.position.z += worldTravel;
-        if (chunk.position.z > 35) chunk.position.z -= SCENERY_LOOP;
-        else if (chunk.position.z < -SCENERY_LOOP + 35) chunk.position.z += SCENERY_LOOP;
-      }
+      // Update 360 Orbit Target / Cockpit Inside View
+      const cMode = camModes[camIdx];
+      if (cMode === 'COCKPIT') {
+        const eyeWorld = new THREE.Vector3();
+        cockpitEye.getWorldPosition(eyeWorld);
+        const lookWorld = new THREE.Vector3();
+        cockpitLookTarget.getWorldPosition(lookWorld);
 
-      // Camera Views
-      const camMode = camModes[camIndex];
-      if (camMode === 'CHASE') {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.72, 5.2, 13.2), dt * 5);
-        camera.lookAt(truckRoot.position.x * 0.5, 1.15, -7);
-      } else if (camMode === 'FRONT') {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.8, 3.4, -12), dt * 5);
-        camera.lookAt(truckRoot.position.x * 0.5, 1.1, 4);
-      } else if (camMode === 'TOP') {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x * 0.5, 18, 5), dt * 5);
-        camera.lookAt(truckRoot.position.x * 0.5, 0, -7);
-      } else if (camMode === 'COCKPIT') {
-        camera.position.lerp(new THREE.Vector3(truckRoot.position.x, 1.48, 0.15), dt * 7);
-        camera.lookAt(truckRoot.position.x, 1.42, -28);
+        camera.position.lerp(eyeWorld, 0.45);
+        orbit.target.lerp(lookWorld, 0.35);
+      } else if (cMode === 'HOOD') {
+        const hoodPos = new THREE.Vector3(carRoot.position.x, carSize.y * 0.88 + 0.25, -carSize.z * 0.18);
+        camera.position.lerp(hoodPos, 0.35);
+        orbit.target.set(carRoot.position.x, carSize.y * 0.75, -14);
       } else {
-        const radius = 12.5;
-        const horizontal = Math.cos(orbitPitch) * radius;
-        const orbitPosition = new THREE.Vector3(
-          truckRoot.position.x + Math.sin(orbitYaw) * horizontal,
-          1.25 + Math.sin(orbitPitch) * radius,
-          Math.cos(orbitYaw) * horizontal
-        );
-        camera.position.lerp(orbitPosition, dt * 8);
-        camera.lookAt(truckRoot.position.x, 1.2, 0);
+        orbit.target.set(carRoot.position.x, 1.05, -1.5);
       }
+      orbit.update();
 
-      const elapsed = Math.max(0, now - raceStartedAt);
-      const totalSeconds = Math.floor(elapsed / 1000);
-      timerEl.textContent = `${String(Math.floor(totalSeconds / 60)).padStart(2,'0')}:${String(totalSeconds % 60).padStart(2,'0')}.${String(Math.floor(elapsed % 1000)).padStart(3,'0')}`;
+      // Speed & Automatic Gear (AT) Display
       const kmh = Math.round(Math.abs(speed) * 3.6);
-      speedEl.textContent = `${kmh}`;
-      document.getElementById('gear-value').innerHTML = `${speed < -0.2 ? 'R' : kmh < 2 ? 'N' : Math.min(6, Math.max(1, Math.floor(kmh / 32) + 1))} <small>AT</small>`;
+      speedEl.textContent = kmh;
+      if (speed < -0.5) gearEl.textContent = 'R';
+      else if (kmh === 0) gearEl.textContent = 'N';
+      else if (kmh < 45) gearEl.textContent = '1';
+      else if (kmh < 95) gearEl.textContent = '2';
+      else if (kmh < 150) gearEl.textContent = '3';
+      else if (kmh < 195) gearEl.textContent = '4';
+      else gearEl.textContent = '5';
 
       renderer.render(scene, camera);
     }
 
+    applyCameraPreset();
     requestAnimationFrame(animate);
-
-    // Installable PWA support. The game remains playable in the browser too.
-    let deferredInstallPrompt = null;
-    const installButton = document.getElementById('install-btn');
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
-    if (isStandalone) installButton.hidden = true;
-
-    window.addEventListener('beforeinstallprompt', (event) => {
-      event.preventDefault();
-      deferredInstallPrompt = event;
-      installButton.hidden = false;
-      installButton.textContent = 'INSTALL APP';
-    });
-
-    installButton.addEventListener('click', async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice && choice.outcome === 'accepted') {
-          installButton.textContent = 'INSTALLING...';
-        }
-        deferredInstallPrompt = null;
-        return;
-      }
-      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      alert(isIOS
-        ? 'To install: tap Share, then choose Add to Home Screen.'
-        : 'To install: open the browser menu (⋮) and choose Install app or Add to Home screen.');
-    });
-
-    window.addEventListener('appinstalled', () => {
-      installButton.hidden = true;
-      deferredInstallPrompt = null;
-    });
-
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js').catch((error) => {
-          console.warn('App offline support could not start:', error);
-        });
-      });
-    }
   </script>
 </body>
 </html>
